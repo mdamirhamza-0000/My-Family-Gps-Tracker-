@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#00796b">
+  <title>Family GPS Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>Family GPS Tracker</h1>
+    <button id="menuBtn" class="icon" aria-label="Menu" hidden>&#9776;</button>
+  </header>
+
+  <main>
+    <!-- ============ SETUP ============ -->
+    <section id="setup" hidden>
+      <form id="setupForm" class="card" autocomplete="off">
+        <label>Family code *
+          <input id="setupCode" type="password" required minlength="6" placeholder="Sab family members ka same secret code">
+        </label>
+        <label>Mobile number 1 *
+          <input id="setupN1" type="tel" inputmode="tel" required placeholder="10 digit number">
+        </label>
+        <label>Mobile number 2 (optional)
+          <input id="setupN2" type="tel" inputmode="tel" placeholder="10 digit number">
+        </label>
+        <button type="submit" class="primary">Shuru karo</button>
+        <p id="setupErr" class="err" role="alert"></p>
+        <p class="hint">Family code ek tarah ka password hai: lamba aur secret rakho. Ye is page me
+          save nahi hota, sirf aapke browser me rehta hai.</p>
+      </form>
+    </section>
+
+    <!-- ============ MAIN ============ -->
+    <section id="main" hidden>
+      <div class="card share">
+        <label class="switch-row">
+          <span>
+            <strong>Meri location share</strong>
+            <small id="shareState">OFF</small>
+          </span>
+          <input id="shareToggle" type="checkbox" role="switch">
+        </label>
+        <p id="shareMsg" class="hint"></p>
+      </div>
+
+      <form id="findForm" class="card" autocomplete="off">
+        <label>Naam (optional)
+          <input id="findName" type="text" placeholder="Jaise: Papa">
+        </label>
+        <label>Mobile number *
+          <input id="findPhone" type="tel" inputmode="tel" required placeholder="10 digit number">
+        </label>
+        <button type="submit" id="findBtn" class="primary">Location fetch karo</button>
+        <p id="findInfo" class="info" role="status"></p>
+        <p id="findErr" class="err" role="alert"></p>
+      </form>
+
+      <div id="result" class="card" hidden>
+        <div id="map" aria-label="Map"></div>
+        <p id="resultMeta" class="meta"></p>
+        <a id="gmapsLink" class="button" target="_blank" rel="noopener">Google Maps me kholo</a>
+      </div>
+
+      <div id="historyBox" hidden>
+        <h2>Recent fetch</h2>
+        <ul id="history" class="history"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ MENU ============ -->
+  <dialog id="menu">
+    <form method="dialog" class="dlg">
+      <h2>Menu</h2>
+      <button type="button" id="editNumbersBtn">Mera number edit karo</button>
+      <button type="button" id="helpBtn">Instructions</button>
+      <button type="button" id="resetBtn" class="danger">Family code badlo / logout</button>
+      <button value="close">Band karo</button>
+    </form>
+  </dialog>
+
+  <!-- ============ EDIT NUMBERS ============ -->
+  <dialog id="editNumbers">
+    <form id="editNumbersForm" class="dlg" autocomplete="off">
+      <h2>Mera number edit karo</h2>
+      <label>Mobile number 1 *
+        <input id="editN1" type="tel" inputmode="tel" required>
+      </label>
+      <label>Mobile number 2 (optional)
+        <input id="editN2" type="tel" inputmode="tel">
+      </label>
+      <p id="editErr" class="err"></p>
+      <p class="hint">Number badalne ke baad bhi purana number fetch karne par kaam karta rahega.</p>
+      <div class="row">
+        <button type="button" id="editCancel">Cancel</button>
+        <button type="submit" class="primary">Save karo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ EDIT HISTORY ============ -->
+  <dialog id="editHistory">
+    <form id="editHistoryForm" class="dlg" autocomplete="off">
+      <h2>History entry edit karo</h2>
+      <label>Naam
+        <input id="ehName" type="text">
+      </label>
+      <label>Mobile number
+        <input id="ehPhone" type="tel" inputmode="tel" required>
+      </label>
+      <div class="row">
+        <button type="button" id="ehCancel">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============ INSTRUCTIONS ============ -->
+  <dialog id="instructions">
+    <div class="dlg">
+      <h2>Instructions</h2>
+      <ul class="points">
+        <li>Ye web app family ke logo ke beech location share karne ke liye hai (Android app jaisa hi data, wahi Firebase).</li>
+        <li>Aapki location tabhi share hogi jab aap "Meri location share" ON karenge. Browser permission maangega: <b>Allow</b> karo.</li>
+        <li><b>Zaroori:</b> web page ko sharing ke waqt <b>khula rakho</b>. Browser background me page ko GPS nahi dene deta, isliye tab band karne ya phone lock hone par sharing ruk jaati hai. App khulne par sharing apne aap dobara chalu ho jaati hai.</li>
+        <li>Sharing ON hone par screen apne aap band nahi hoti (jahan browser allow kare).</li>
+        <li>Dusre ki location dekhne ke liye unka number daalo aur "Location fetch karo" dabao. Map yahin page par dikhega aur live update hota rehta hai.</li>
+        <li>SMS fallback (internet band hone par SMS se location) sirf Android app me hai, web par nahi.</li>
+        <li>Family code sab members ka same hona chahiye, aur kisi ko dikhana nahi.</li>
+      </ul>
+      <button id="instructionsOk" class="primary">Theek hai</button>
+    </div>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

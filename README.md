@@ -36,6 +36,26 @@ Family members ke liye simple location-sharing app (Flutter + Firebase), sirf An
 - Notification hamesha dikhta hai jab tak sharing ON hai (Android ka rule hai,
   taaki jis insaan ki location ja rahi hai use hamesha pata rahe).
 
+## Web app (`webapp/`)
+
+Browser me chalne wala version — Android app jaisa hi Firebase data model, isliye
+Android app aur web app ek dusre ki location dekh sakte hain.
+
+- Static site hai (HTML + JS, koi build step nahi). Map: Leaflet + OpenStreetMap
+  (API key nahi), aur "Google Maps me kholo" link bhi.
+- Pehli baar **family code** + apna number daalo (code source me nahi hai, sirf browser me save hota hai).
+- Location fetch karne par map **live update** hota hai.
+- **Limits (browser ki wajah se):** sharing tabhi chalti hai jab page khula ho
+  (background GPS, SMS fallback, shutdown/airplane SMS web par possible nahi).
+- Location ke liye **HTTPS** (ya `localhost`) zaroori hai.
+
+Local chalane ke liye: `cd webapp && python3 -m http.server 8080` → http://localhost:8080
+
+Deploy (Firebase Hosting): `npm i -g firebase-tools && firebase login && firebase deploy --only hosting`
+(`firebase.json` isi ke liye hai). Phir Firebase Console > Authentication > Settings >
+**Authorized domains** me apna domain check karo (`*.web.app` / `*.firebaseapp.com` pehle se hote hain;
+GitHub Pages/Vercel use karo to wo domain yahan add karna padega).
+
 ## APK kaise milega
 
 GitHub Actions har push par APK banata hai aur **Releases** me daal deta hai:

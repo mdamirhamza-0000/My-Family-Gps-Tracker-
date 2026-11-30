@@ -49,6 +49,24 @@ Android app aur web app ek dusre ki location dekh sakte hain.
   (background GPS, SMS fallback, shutdown/airplane SMS web par possible nahi).
 - Location ke liye **HTTPS** (ya `localhost`) zaroori hai.
 
+### GitHub Pages par host + phone par "install" (PWA)
+
+Web app installable hai (manifest + service worker + icons), isliye ek baar install karne
+ke baad home screen se app jaisa khulta hai aur **naya version apne aap aa jaata hai** —
+APK baar-baar download nahi karni padti.
+
+1. Repo > **Settings > Pages > Build and deployment > Source = GitHub Actions**.
+2. `web-app` branch ko `main` me merge karo. `.github/workflows/pages.yml` `webapp/` ko deploy kar dega.
+3. URL: `https://mdamirhamza-0000.github.io/My-Family-Gps-Tracker-/`
+4. Firebase Console > Authentication > Settings > **Authorized domains** > Add domain:
+   `mdamirhamza-0000.github.io` (iske bina anonymous sign-in fail hoga).
+5. Phone (Chrome) me URL kholo > **"App install karo"** button ya menu > **Install app / Add to Home screen**.
+   (iPhone: Safari > Share > Add to Home Screen.)
+
+Agar sach me `.apk` file chahiye jo Play-store jaisi install ho: us URL ko
+https://www.pwabuilder.com me daalo > Android > APK/AAB download. Ye wahi hosted site kholti hai,
+isliye site update hone par APK dobara banane ki zaroorat nahi.
+
 Local chalane ke liye: `cd webapp && python3 -m http.server 8080` → http://localhost:8080
 
 Deploy (Firebase Hosting): `npm i -g firebase-tools && firebase login && firebase deploy --only hosting`

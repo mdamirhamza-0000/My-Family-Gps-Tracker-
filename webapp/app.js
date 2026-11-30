@@ -519,6 +519,26 @@ $("resetBtn").addEventListener("click", () => {
   showScreen("setup");
 });
 
+// ------------------------------------------------------------ PWA install ----
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("sw.js").catch(() => { /* install optional */ });
+}
+
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (ev) => {
+  ev.preventDefault();
+  installPrompt = ev;
+  show($("installBtn"), true);
+});
+$("installBtn").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch { /* ignore */ }
+  installPrompt = null;
+  show($("installBtn"), false);
+});
+window.addEventListener("appinstalled", () => show($("installBtn"), false));
+
 // ----------------------------------------------------------------- boot -----
 if (familyCode() && myNumbers().length) {
   enterMain();

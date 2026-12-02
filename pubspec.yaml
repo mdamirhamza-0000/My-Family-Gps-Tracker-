@@ -18,6 +18,9 @@ dependencies:
   flutter_background_service: ^5.0.10
   permission_handler: ^11.3.1
   connectivity_plus: ^7.3.2
+  http: ^1.2.2
+  path_provider: ^2.1.4
+  open_filex: ^4.5.0
   another_telephony: ^0.4.1
   sim_subs:
     path: packages/sim_subs

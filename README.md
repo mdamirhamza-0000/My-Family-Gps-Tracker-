@@ -36,6 +36,33 @@ Family members ke liye simple location-sharing app (Flutter + Firebase), sirf An
 - Notification hamesha dikhta hai jab tak sharing ON hai (Android ka rule hai,
   taaki jis insaan ki location ja rahi hai use hamesha pata rahe).
 
+## In-app update (GitHub Releases)
+
+App ke andar **menu (drawer) > "Update check karo"** hai, aur app khulte hi apne aap bhi check hota hai.
+Naya release milne par dialog aata hai > **Update karo** > APK download hoti hai > Android installer purani app
+ke upar update kar deta hai. Phone par baar-baar APK dhoondhni/download nahi karni padti.
+
+Kaise chalta hai:
+- Har push par CI `v1.0.<run_number>` tag ke saath release banata hai aur app me `APP_BUILD=<run_number>` daalta hai.
+- App `https://api.github.com/repos/mdamirhamza-0000/My-Family-Gps-Tracker-/releases/latest` dekhti hai;
+  tag ka aakhri number app ke `APP_BUILD` se bada ho to update dikhata hai. (`lib/updater.dart`)
+
+**Ek baar ka setup (zaroori):** Android sirf *same signature* wali APK ko update hone deta hai, isliye CI ko ek fixed
+signing key chahiye. Repo > Settings > Secrets and variables > Actions > New repository secret:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | keystore ka base64 text |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore ka password |
+
+(Key alias `familygps` hai.) Keystore ko kabhi repo me commit mat karo (repo public hai) aur uska backup apne paas
+rakho: kho gaya to purani app ke upar update nahi ho payega. Naya keystore banane ke liye:
+`keytool -genkeypair -keystore release.keystore -alias familygps -keyalg RSA -keysize 2048 -validity 36500`
+phir `base64 -w0 release.keystore`.
+
+Pehli baar fixed key se bani APK install karne se pehle purani app **uninstall** karni padegi (signature badal rahi hai).
+Uske baad ke saare updates seedhe in-app aayenge. Secrets na hon to build debug key se hoti hai aur update install fail hoga.
+
 ## APK kaise milega
 
 GitHub Actions har push par APK banata hai aur **Releases** me daal deta hai:

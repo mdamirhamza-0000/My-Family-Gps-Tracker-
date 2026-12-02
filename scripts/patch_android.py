@@ -4,9 +4,12 @@
 - minSdk 23
 - location / background / notification / SMS (send + receive) / overlay permissions,
   geo: + https: queries
+- REQUEST_INSTALL_PACKAGES (in-app update) + stable release signing (when
+  ANDROID_KEYSTORE_PATH is set, so updates install over the old app)
 - background location service (foregroundServiceType=location) + notification icon
 Every step is idempotent.
 """
+import os
 import re
 from pathlib import Path
 
@@ -46,6 +49,49 @@ for name in ("build.gradle.kts", "build.gradle"):
                    'minSdk = 23', s)
         f.write_text(s)
 
+
+# 2c) Stable release signing. Android sirf usi signature wali APK ko purani app ke
+# upar update hone deta hai. CI me har run par naya debug key banta hai, isliye
+# secrets se ek fixed keystore use karte hain (ANDROID_KEYSTORE_PATH etc. env se).
+ks_path = os.environ.get("ANDROID_KEYSTORE_PATH")
+if ks_path:
+    for name in ("build.gradle.kts", "build.gradle"):
+        f = root / "app" / name
+        if not f.exists():
+            continue
+        s = f.read_text()
+        if "ANDROID_KEYSTORE_PATH" in s:
+            break
+        if name.endswith(".kts"):
+            block = """    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+"""
+            s, n1 = re.subn(r'(\n\s*)buildTypes\s*\{', lambda m: "\n" + block + m.group(1) + "buildTypes {", s, count=1)
+            s, n2 = re.subn(r'signingConfigs\.getByName\("debug"\)', 'signingConfigs.getByName("release")', s)
+        else:
+            block = """    signingConfigs {
+        release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+"""
+            s, n1 = re.subn(r'(\n\s*)buildTypes\s*\{', lambda m: "\n" + block + m.group(1) + "buildTypes {", s, count=1)
+            s, n2 = re.subn(r'signingConfig\s+signingConfigs\.debug', 'signingConfig signingConfigs.release', s)
+        assert n1 == 1 and n2 >= 1, f"could not patch release signing in {name}"
+        f.write_text(s)
+        break
+else:
+    print("WARNING: ANDROID_KEYSTORE_PATH not set -> debug key (updates over old app will fail)")
+
 # 3) AndroidManifest.xml
 m = root / "app/src/main/AndroidManifest.xml"
 s = m.read_text()
@@ -67,6 +113,7 @@ perms = [
     "READ_PHONE_STATE",
     "SYSTEM_ALERT_WINDOW",
     "ACCESS_NETWORK_STATE",
+    "REQUEST_INSTALL_PACKAGES",
 ]
 block = ""
 for p in perms:

@@ -18,6 +18,7 @@ import 'package:sim_subs/sim_subs.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'firebase_options.dart';
+import 'updater.dart';
 
 const String kAppName = 'Family GPS Tracker';
 
@@ -890,6 +891,10 @@ class _FindScreenState extends State<FindScreen> {
   void initState() {
     super.initState();
     _load();
+    // App khulte hi naya version check karo (sirf tab dikhta hai jab update ho).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkForUpdateUi(context, silent: true);
+    });
   }
 
   /// Is number se SMS se mili aakhri location (native receiver ne save ki).
@@ -1356,6 +1361,15 @@ class _FindScreenState extends State<FindScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   _editMyNumbers();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.system_update),
+                title: const Text('Update check karo'),
+                subtitle: Text('Version $kVersionName'),
+                onTap: () {
+                  Navigator.pop(context);
+                  checkForUpdateUi(context);
                 },
               ),
             ],

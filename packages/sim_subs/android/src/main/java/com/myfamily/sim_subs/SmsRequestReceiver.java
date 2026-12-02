@@ -41,6 +41,8 @@ public final class SmsRequestReceiver extends BroadcastReceiver {
     private static final String REQ_TAG = "[FGT:REQ]";
     private static final Pattern LOC_RE =
             Pattern.compile("\\[FGT:LOC:(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)\\]");
+    /** Tag ke baad ka optional " (+/-12m)". Tag badla nahi, isliye purane app version bhi chalte hain. */
+    private static final Pattern ACC_RE = Pattern.compile("\\+/-\\s*(\\d+(?:\\.\\d+)?)\\s*m");
     private static final long REPLY_GAP_MS = 120_000;
     private static final String CHANNEL_ID = "fgt_sms_location";
 
@@ -80,8 +82,17 @@ public final class SmsRequestReceiver extends BroadcastReceiver {
         if (isReq) {
             answerRequest(context, sp, from);
         } else {
+            double acc = -1;
+            Matcher am = ACC_RE.matcher(body);
+            if (am.find()) {
+                try {
+                    acc = Double.parseDouble(am.group(1));
+                } catch (Exception ignored) {
+                    acc = -1;
+                }
+            }
             useReply(context, sp, from,
-                    Double.parseDouble(loc.group(1)), Double.parseDouble(loc.group(2)));
+                    Double.parseDouble(loc.group(1)), Double.parseDouble(loc.group(2)), acc);
         }
     }
 
@@ -95,7 +106,7 @@ public final class SmsRequestReceiver extends BroadcastReceiver {
         SharedPreferences gate = context.getSharedPreferences("fgt_native", Context.MODE_PRIVATE);
         if (now - gate.getLong("reply_at_" + from, 0) < REPLY_GAP_MS) return; // dono SIM se aayi duplicate
 
-        double[] fix = PowerEventSms.bestFix(context, sp); // {lat, lng, timeMs}
+        double[] fix = PowerEventSms.bestFix(context, sp); // {lat, lng, timeMs, accuracyM (-1 = pata nahi)}
         if (fix == null) {
             log(sp, from + " ki request aayi, par GPS location nahi mili");
             return;
@@ -107,7 +118,8 @@ public final class SmsRequestReceiver extends BroadcastReceiver {
         String lng = String.format(Locale.US, "%.6f", fix[1]);
         String msg = "[FGT:LOC:" + lat + "," + lng + "] Family GPS Tracker: meri GPS location "
                 + "https://www.google.com/maps/search/?api=1&query=" + lat + "," + lng
-                + (ageMin >= 2 ? " (" + ageMin + " min purani)" : "");
+                + (ageMin >= 2 ? " (" + ageMin + " min purani)" : "")
+                + PowerEventSms.accText(fix[3]);
 
         int ok = 0;
         for (SmsManager m : PowerEventSms.activeSmsManagers(context)) {
@@ -129,7 +141,7 @@ public final class SmsRequestReceiver extends BroadcastReceiver {
 
     /** A ka phone: jawab aaya -> Google Maps kholo. */
     private static void useReply(Context context, SharedPreferences sp, String from,
-                                 double lat, double lng) throws Exception {
+                                 double lat, double lng, double acc) throws Exception {
         long now = System.currentTimeMillis();
         long until = sp.getLong("flutter.sms_pending_until", 0);
         if (now > until) {
@@ -146,6 +158,7 @@ public final class SmsRequestReceiver extends BroadcastReceiver {
         reply.put("phone", from);
         reply.put("lat", lat);
         reply.put("lng", lng);
+        if (acc >= 0) reply.put("acc", acc);
         reply.put("t", now);
         // Jis number ki location maangi thi (app ne "sms_pending_phone" me rakha) uske
         // naam se save karo, taaki app me "SMS wali location" us member ke saath dikhe.

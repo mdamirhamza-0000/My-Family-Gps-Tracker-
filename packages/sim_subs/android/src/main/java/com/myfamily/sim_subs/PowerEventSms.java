@@ -26,7 +26,7 @@ import java.util.Locale;
  * milte hain. Data Flutter ke SharedPreferences se padhta hai:
  *   flutter.sharing_on         - sharing ON hai ya nahi
  *   flutter.sms_contacts_cache - family ke numbers (JSON list)
- *   flutter.last_fix           - "lat,lng,epochMs" (service har fix par likhti hai)
+ *   flutter.last_fix           - "lat,lng,epochMs,accuracyM" (service har fix par likhti hai; purana 3 value format bhi chalta hai)
  *
  * Receiver process me sirf ek baar register hota hai (static guard), warna
  * har Flutter engine par ek SMS aur jata.
@@ -92,14 +92,15 @@ public final class PowerEventSms extends BroadcastReceiver {
         }
         if (numbers.isEmpty()) return;
 
-        double[] fix = bestFix(context, sp); // {lat, lng, timeMs}
+        double[] fix = bestFix(context, sp); // {lat, lng, timeMs, accuracyM (-1 = pata nahi)}
         if (fix == null) return;
 
         long ageMin = Math.max(0, (now - (long) fix[2]) / 60000);
         String link = String.format(Locale.US,
                 "https://www.google.com/maps/search/?api=1&query=%.6f,%.6f", fix[0], fix[1]);
         String msg = "Family GPS Tracker: " + reason + ". Aakhri GPS location"
-                + (ageMin >= 2 ? " (" + ageMin + " min purani)" : "") + ": " + link;
+                + (ageMin >= 2 ? " (" + ageMin + " min purani)" : "")
+                + accText(fix[3]) + ": " + link;
 
         List<SmsManager> managers = activeSmsManagers(context);
         lastSentAt = now;
@@ -117,6 +118,14 @@ public final class PowerEventSms extends BroadcastReceiver {
                 }
             }
         }
+    }
+
+    /**
+     * SMS me accuracy: " (+/-12m)". Jaan-boojh kar ASCII: plus-minus (±) daalne se SMS UCS-2 ban jata hai
+     * (70 akshar/part) aur zyada parts me jata hai. Pata na ho (negative) to khali.
+     */
+    static String accText(double acc) {
+        return acc >= 0 ? " (+/-" + Math.round(acc) + "m)" : "";
     }
 
     /** Dual SIM me dono SIM ke SmsManager; na mile to default. */
@@ -147,9 +156,17 @@ public final class PowerEventSms extends BroadcastReceiver {
             String raw = sp.getString("flutter.last_fix", null);
             if (raw != null) {
                 String[] p = raw.split(",");
-                if (p.length == 3) {
+                if (p.length >= 3) {
+                    double acc = -1;
+                    if (p.length >= 4) {
+                        try {
+                            acc = Double.parseDouble(p[3]);
+                        } catch (Exception ignored) {
+                            acc = -1;
+                        }
+                    }
                     best = new double[]{
-                            Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2])};
+                            Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]), acc};
                 }
             }
         } catch (Exception e) {
@@ -166,7 +183,8 @@ public final class PowerEventSms extends BroadcastReceiver {
                     try {
                         Location l = lm.getLastKnownLocation(prov);
                         if (l != null && (best == null || l.getTime() > (long) best[2])) {
-                            best = new double[]{l.getLatitude(), l.getLongitude(), (double) l.getTime()};
+                            best = new double[]{l.getLatitude(), l.getLongitude(), (double) l.getTime(),
+                                    l.hasAccuracy() ? (double) l.getAccuracy() : -1};
                         }
                     } catch (Exception e) {
                         // is provider se nahi mila

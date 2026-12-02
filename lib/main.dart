@@ -54,8 +54,13 @@ class _SavedLoc {
   final double lat;
   final double lng;
   final DateTime? time;
-  const _SavedLoc(this.lat, this.lng, this.time);
+  final double? accuracy; // GPS error in metres (pata na ho to null)
+  const _SavedLoc(this.lat, this.lng, this.time, [this.accuracy]);
 }
+
+/// GPS ki accuracy: "±12m". Pata na ho (null / negative) to khali.
+String accText(num? meters) =>
+    (meters == null || meters < 0) ? '' : '\u00b1${meters.round()}m';
 
 String mapsLink(double lat, double lng) =>
     'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
@@ -319,7 +324,8 @@ Future<void> onStart(ServiceInstance service) async {
           await sendSmsAllSims(
               telephony,
               num,
-              '$kAppName: internet band hai, ye meri GPS location hai: $link');
+              '$kAppName: internet band hai, ye meri GPS location hai'
+              '${pos.accuracy >= 0 ? ' (+/-${pos.accuracy.round()}m)' : ''}: $link');
         } catch (_) {}
       }
     } catch (_) {}
@@ -353,7 +359,7 @@ Future<void> onStart(ServiceInstance service) async {
         // aakhri fix ko phone band / Airplane mode se pehle SMS me bheja jata hai.
         try {
           await prefs.setString('last_fix',
-              '${pos.latitude},${pos.longitude},${DateTime.now().millisecondsSinceEpoch}');
+              '${pos.latitude},${pos.longitude},${DateTime.now().millisecondsSinceEpoch},${pos.accuracy}');
         } catch (_) {}
         try {
           await _membersCol(memberId).set({
@@ -362,7 +368,9 @@ Future<void> onStart(ServiceInstance service) async {
             'accuracy': pos.accuracy,
             'updatedAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
-          notify('Aapki location family ke saath share ho rahi hai');
+          final acc = accText(pos.accuracy);
+          notify('Aapki location family ke saath share ho rahi hai'
+              '${acc.isEmpty ? '' : ' \u2022 $acc'}');
         } catch (_) {}
       },
       onError: (_) {},
@@ -518,6 +526,9 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
         'kar apni GPS location SMS se wapas bhej deta hai, aur aapke phone '
         'par Google Maps apne aap khul jata hai. SMS aur "Display over other '
         'apps" permission Allow karna zaroori hai.',
+    'Location ke saath GPS ka error bhi dikhta hai, jaise ±5m ya ±120m. '
+        'Matlab asli jagah itni door tak idhar-udhar ho sakti hai. Jitna chhota, utni sahi location. '
+        'SMS me ye "+/-12m" likha aata hai.',
     'Dusre family member ki location dekhne ke liye unka number daalo aur '
         '"Location fetch karo" dabao — Google Maps khul jayega.',
     'Apna number badalna ho to left-top menu se "Mera number edit karo" me '
@@ -906,8 +917,11 @@ class _FindScreenState extends State<FindScreen> {
       if (raw == null) return null;
       final r = Map<String, dynamic>.from(jsonDecode(raw) as Map);
       final t = (r['t'] as num?)?.toInt();
-      return _SavedLoc((r['lat'] as num).toDouble(), (r['lng'] as num).toDouble(),
-          t == null ? null : DateTime.fromMillisecondsSinceEpoch(t));
+      return _SavedLoc(
+          (r['lat'] as num).toDouble(),
+          (r['lng'] as num).toDouble(),
+          t == null ? null : DateTime.fromMillisecondsSinceEpoch(t),
+          (r['acc'] as num?)?.toDouble());
     } catch (_) {
       return null;
     }
@@ -929,9 +943,10 @@ class _FindScreenState extends State<FindScreen> {
         title: Text(newest ? '$label (sabse nayi)' : label,
             style: TextStyle(
                 fontWeight: newest ? FontWeight.bold : FontWeight.normal)),
-        subtitle: Text(l.time == null
-            ? 'Time pata nahi'
-            : '${ago(l.time!)} • ${clockTime(l.time!)}'),
+        subtitle: Text([
+          l.time == null ? 'Time pata nahi' : '${ago(l.time!)} • ${clockTime(l.time!)}',
+          if (accText(l.accuracy).isNotEmpty) 'Error ${accText(l.accuracy)}',
+        ].join(' • ')),
         trailing: const Icon(Icons.map_outlined),
         onTap: () => _openGoogleMaps(l.lat, l.lng),
       ),
@@ -963,6 +978,7 @@ class _FindScreenState extends State<FindScreen> {
           _error = null;
           _info = gotReply
               ? 'SMS se unki location mil gayi — Google Maps khul gaya.'
+                  '${accText(smsLoc?.accuracy).isEmpty ? '' : '\nLocation ka error: ${accText(smsLoc?.accuracy)}'}'
               : 'SMS ka jawab nahi aaya. Unka phone band ya bina network ho '
                   'sakta hai.';
         });
@@ -1148,7 +1164,7 @@ class _FindScreenState extends State<FindScreen> {
         _smsLoc = smsLoc;
         _netLoc = (d != null && d['lat'] != null)
             ? _SavedLoc((d['lat'] as num).toDouble(), (d['lng'] as num).toDouble(),
-                updatedAt)
+                updatedAt, (d['accuracy'] as num?)?.toDouble())
             : null;
       });
       if (stale && !gpsOff && !_myNumbers.contains(phone)) {
@@ -1177,6 +1193,10 @@ class _FindScreenState extends State<FindScreen> {
       }
       if (updated != null) {
         lines.add('Ye aakhri location hai: ${ago(updated)}.');
+      }
+      final acc = accText(d['accuracy'] as num?);
+      if (acc.isNotEmpty) {
+        lines.add('Location ka error: $acc (asli jagah itni door ho sakti hai).');
       }
       setState(() => _info = lines.isEmpty ? null : lines.join('\n'));
 

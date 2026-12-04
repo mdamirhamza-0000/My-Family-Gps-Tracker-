@@ -18,6 +18,7 @@ import 'package:sim_subs/sim_subs.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'firebase_options.dart';
+import 'sleep_guard.dart';
 import 'updater.dart';
 
 const String kAppName = 'Family GPS Tracker';
@@ -1370,6 +1371,18 @@ class _FindScreenState extends State<FindScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   checkForUpdateUi(context);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.bedtime),
+                title: const Text('Shorts SleepGuard'),
+                subtitle: const Text('Same short 5 baar loop ho to screen lock'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SleepGuardScreen()),
+                  );
                 },
               ),
             ],

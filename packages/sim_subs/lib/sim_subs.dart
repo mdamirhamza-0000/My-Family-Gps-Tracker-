@@ -13,4 +13,35 @@ class SimSubs {
       return <int>[];
     }
   }
+
+  // ---- Shorts SleepGuard ----
+
+  /// Service ka live status: enabled, running, pkg, shortScreen, progressReadable,
+  /// wraps, seconds, fallbackSec. Galti par null.
+  static Future<Map<String, dynamic>?> sleepGuardStatus() async {
+    try {
+      final r = await _channel.invokeMapMethod<String, dynamic>('sleepGuardStatus');
+      return r;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setSleepGuardFallback(int seconds) async {
+    try {
+      await _channel.invokeMethod<void>('setSleepGuardFallback', {'seconds': seconds});
+    } catch (_) {}
+  }
+
+  static Future<void> openAccessibilitySettings() async {
+    try {
+      await _channel.invokeMethod<void>('openAccessibilitySettings');
+    } catch (_) {}
+  }
+
+  static Future<void> requestBatteryUnrestricted() async {
+    try {
+      await _channel.invokeMethod<void>('requestBatteryUnrestricted');
+    } catch (_) {}
+  }
 }

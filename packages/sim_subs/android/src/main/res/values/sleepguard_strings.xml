@@ -1,0 +1,4 @@
+<resources>
+    <string name="sleepguard_label">Shorts SleepGuard</string>
+    <string name="sleepguard_description">Locks the screen when the same short video loops 5 times in a row. Reads only on-screen text (kept as a temporary hash) and the video progress bar. Nothing is saved or sent anywhere.</string>
+</resources>

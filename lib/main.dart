@@ -18,6 +18,7 @@ import 'package:sim_subs/sim_subs.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'firebase_options.dart';
+import 'location_history_page.dart';
 import 'updater.dart';
 
 const String kAppName = 'Family GPS Tracker';
@@ -80,6 +81,14 @@ DocumentReference<Map<String, dynamic>> _membersCol(String memberId) =>
         .doc(kFamilyCode)
         .collection('members')
         .doc(memberId);
+
+/// Location history: families/{code}/members/{memberId}/history/{epochMs}
+CollectionReference<Map<String, dynamic>> _historyCol(String memberId) =>
+    _membersCol(memberId).collection('history');
+
+/// History kitne gap par judti hai, aur Firestore me kitne din rakhni hai (TTL policy ho to).
+const Duration kHistoryEvery = Duration(minutes: 5);
+const Duration kHistoryKeep = Duration(days: 7);
 
 DocumentReference<Map<String, dynamic>> _numberDoc(String phone) =>
     FirebaseFirestore.instance
@@ -150,6 +159,22 @@ Future<Map<String, dynamic>?> resolveMemberData(String phone) async {
     final legacy =
         await _membersCol(phone).get().timeout(const Duration(seconds: 15));
     if (legacy.exists) return legacy.data();
+  } catch (_) {}
+  return null;
+}
+
+/// Number se member id (history dekhne ke liye). Purane setup me members/<phone>.
+Future<String?> resolveMemberId(String phone) async {
+  try {
+    final link =
+        await _numberDoc(phone).get().timeout(const Duration(seconds: 15));
+    final id = link.data()?['memberId'] as String?;
+    if (id != null) return id;
+  } catch (_) {}
+  try {
+    final legacy =
+        await _membersCol(phone).get().timeout(const Duration(seconds: 15));
+    if (legacy.exists) return phone;
   } catch (_) {}
   return null;
 }
@@ -331,6 +356,27 @@ Future<void> onStart(ServiceInstance service) async {
     } catch (_) {}
   }
 
+  DateTime? lastHistoryAt;
+
+  /// Har ~5 minute me ek history point (members doc ke alawa). Fail ho to chup:
+  /// isse live location / SMS fallback par koi asar nahi padta.
+  void saveHistory(Position pos) {
+    final now = DateTime.now();
+    final last = lastHistoryAt;
+    if (last != null && now.difference(last) < kHistoryEvery) return;
+    lastHistoryAt = now;
+    _historyCol(memberId)
+        .doc('${now.millisecondsSinceEpoch}')
+        .set({
+          'latitude': pos.latitude,
+          'longitude': pos.longitude,
+          'accuracy': pos.accuracy,
+          'timestamp': FieldValue.serverTimestamp(),
+          'expireAt': Timestamp.fromDate(now.add(kHistoryKeep)),
+        })
+        .catchError((_) {});
+  }
+
   void notify(String text) {
     if (service is AndroidServiceInstance) {
       service.setForegroundNotificationInfo(title: kAppName, content: text);
@@ -361,6 +407,7 @@ Future<void> onStart(ServiceInstance service) async {
           await prefs.setString('last_fix',
               '${pos.latitude},${pos.longitude},${DateTime.now().millisecondsSinceEpoch},${pos.accuracy}');
         } catch (_) {}
+        saveHistory(pos); // await nahi: offline me bhi neeche wala code na ruke
         try {
           await _membersCol(memberId).set({
             'lat': pos.latitude,
@@ -529,6 +576,9 @@ class _InstructionsScreenState extends State<InstructionsScreen> {
     'Location ke saath GPS ka error bhi dikhta hai, jaise ±5m ya ±120m. '
         'Matlab asli jagah itni door tak idhar-udhar ho sakti hai. Jitna chhota, utni sahi location. '
         'SMS me ye "+/-12m" likha aata hai.',
+    'Location fetch karne ke baad "Location history / path" button dabao: pichhle 24 ghante '
+        'ka raasta map par (lal dots + neeli line) aur neeche time-wise list dikhegi. '
+        'List me kisi time par tap karo to map wahin zoom ho jayega. History har 5 minute me judti hai.',
     'Dusre family member ki location dekhne ke liye unka number daalo aur '
         '"Location fetch karo" dabao — Google Maps khul jayega.',
     'Apna number badalna ho to left-top menu se "Mera number edit karo" me '
@@ -894,6 +944,8 @@ class _FindScreenState extends State<FindScreen> {
   bool _waitingSms = false;
   _SavedLoc? _netLoc; // Internet (Firebase) wali aakhri location
   _SavedLoc? _smsLoc; // SMS se mili aakhri location
+  String? _histMemberId; // jiski history dikhani hai (fetch ke baad)
+  String _histTitle = '';
   Timer? _replyTimer;
   List<String> _myNumbers = [];
   List<Map<String, dynamic>> _history = [];
@@ -1146,10 +1198,12 @@ class _FindScreenState extends State<FindScreen> {
       _error = null;
       _info = null;
       _waitingSms = false;
+      _histMemberId = null;
     });
     _replyTimer?.cancel();
     try {
       final d = await resolveMemberData(phone);
+      final histId = d != null ? await resolveMemberId(phone) : null;
 
       // Location purani hai (ya hai hi nahi) -> member ka net band hai.
       // Location khud band (GPS OFF) ho to SMS se bhi GPS nahi milega.
@@ -1161,6 +1215,9 @@ class _FindScreenState extends State<FindScreen> {
       final gpsOff = d?['status'] == 'location_off';
       final smsLoc = await _loadSmsLoc(phone);
       setState(() {
+        _histMemberId = histId;
+        _histTitle =
+            _nameCtrl.text.trim().isEmpty ? phone : _nameCtrl.text.trim();
         _smsLoc = smsLoc;
         _netLoc = (d != null && d['lat'] != null)
             ? _SavedLoc((d['lat'] as num).toDouble(), (d['lng'] as num).toDouble(),
@@ -1465,6 +1522,19 @@ class _FindScreenState extends State<FindScreen> {
             if (_smsLoc != null)
               _locRow(Icons.sms_outlined, 'SMS wali location', _smsLoc!,
                   _newestSource == 'sms'),
+          ],
+          if (_histMemberId != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => LocationHistoryPage(
+                  title: _histTitle,
+                  history: _historyCol(_histMemberId!),
+                ),
+              )),
+              icon: const Icon(Icons.timeline),
+              label: const Text('Location history / path (24 ghante)'),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 16),

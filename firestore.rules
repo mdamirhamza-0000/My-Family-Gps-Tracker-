@@ -9,6 +9,20 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['lat', 'lng', 'accuracy', 'updatedAt', 'status', 'statusAt']);
       allow delete: if request.auth != null;
     }
+    // Location history: families/{familyCode}/members/{memberId}/history/{entryId}
+    // Append-only (update nahi). `timestamp` server time hi hona chahiye; `expireAt`
+    // sirf optional Firestore TTL policy ke liye.
+    match /families/{familyCode}/members/{memberId}/history/{entryId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['latitude', 'longitude', 'accuracy', 'timestamp', 'expireAt'])
+        && request.resource.data.keys().hasAll(['latitude', 'longitude', 'timestamp'])
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number
+        && request.resource.data.timestamp == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null;
+    }
     // Phone number -> memberId pointer: families/{familyCode}/numbers/{phone}
     match /families/{familyCode}/numbers/{phone} {
       allow read: if request.auth != null;

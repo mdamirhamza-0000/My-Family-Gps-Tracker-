@@ -36,6 +36,18 @@ Family members ke liye simple location-sharing app (Flutter + Firebase), sirf An
 - Notification hamesha dikhta hai jab tak sharing ON hai (Android ka rule hai,
   taaki jis insaan ki location ja rahi hai use hamesha pata rahe).
 
+## Location history & movement path
+
+Sharing ON hone par service har ~5 minute me `families/{code}/members/{memberId}/history/{epochMs}` me ek point
+likhti hai (`latitude`, `longitude`, `accuracy`, `timestamp`, `expireAt`). Fetch ke baad **"Location history / path"**
+button: upar OpenStreetMap (`flutter_map`, koi API key nahi) par lal dots + neeli line, neeche time-wise list;
+list me tap karne par map us point par animate hota hai.
+
+**Zaroori:** `firestore.rules` me naya `history` rule hai. Isse Firebase Console > Firestore > Rules me paste karke
+**Publish** karo (ya `firebase deploy --only firestore:rules`), warna history writes reject ho jayengi (app chalti rahegi,
+bas history nahi bhregi). Optional: Console > Firestore > TTL me collection group `history`, field `expireAt` par policy
+lagao taaki 7 din purani history apne aap hat jaye.
+
 ## In-app update (GitHub Releases)
 
 App ke andar **menu (drawer) > "Update check karo"** hai, aur app khulte hi apne aap bhi check hota hai.

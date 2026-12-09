@@ -21,6 +21,8 @@ dependencies:
   http: ^1.2.2
   path_provider: ^2.1.4
   open_filex: ^4.5.0
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
   another_telephony: ^0.4.1
   sim_subs:
     path: packages/sim_subs

@@ -119,6 +119,8 @@ block = ""
 for p in perms:
     if f"android.permission.{p}" not in s:
         block += f'    <uses-permission android:name="android.permission.{p}"/>\n'
+if "WRITE_EXTERNAL_STORAGE" not in s:  # gal: Android 9 aur purane me gallery save
+    block += '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>\n'
 if 'android.hardware.telephony' not in s:
     block += '    <uses-feature android:name="android.hardware.telephony" android:required="false"/>\n'
 if "<queries>" not in s:

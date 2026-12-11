@@ -1,0 +1,5 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+# yt-dlp ko hamesha latest rakho (sites badalti rehti hain): redeploy par naya version aata hai.
+yt-dlp[default]

@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['erest_server/**', 'render.yaml', '*.md']
   workflow_dispatch:
 
 permissions:

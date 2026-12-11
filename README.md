@@ -116,3 +116,7 @@ Repo page > **Releases** > latest version > `app-release.apk` download karke ins
 - Family code ek tarah ka password hai, isliye lamba aur secret rakho.
 - `config/google-services.json` Firebase ki public client config hai. Asli security `firestore.rules` se aati hai.
 - `android/` folder build ke waqt apne aap banta hai (`scripts/patch_android.py` permissions, app label aur Firebase plugin jodta hai).
+
+## EREST (video download + effects)
+Hamburger menu → **EREST**. Link se video download, aur uski awaaz + ready effects apni video par.
+Iske liye apna server chahiye: [erest_server/README.md](erest_server/README.md).

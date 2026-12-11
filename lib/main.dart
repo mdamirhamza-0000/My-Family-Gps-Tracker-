@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sim_subs/sim_subs.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'erest_page.dart';
 import 'firebase_options.dart';
 import 'location_history_page.dart';
 import 'sleep_guard.dart';
@@ -1459,6 +1460,18 @@ class _FindScreenState extends State<FindScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const SleepGuardScreen()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.video_library),
+                title: const Text('EREST'),
+                subtitle: const Text('Video download + effects'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ErestScreen()),
                   );
                 },
               ),

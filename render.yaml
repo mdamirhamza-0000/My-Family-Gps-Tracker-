@@ -1,0 +1,11 @@
+# Render.com Blueprint: New > Blueprint > is repo ko chuno.
+services:
+  - type: web
+    name: erest-server
+    runtime: docker
+    rootDir: erest_server
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: EREST_API_KEY
+        generateValue: true

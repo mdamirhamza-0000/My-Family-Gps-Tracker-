@@ -31,6 +31,16 @@ for name in ("settings.gradle.kts", "settings.gradle"):
             assert n == 1, f"could not patch {name}"
             f.write_text(s)
 
+# 1b) lintVital crashes (lint bug) inside some plugins (image_picker_android);
+#     it is only a release-build safety check, so disable it for all modules.
+for name in ("build.gradle.kts", "build.gradle"):
+    f = root / name
+    if f.exists():
+        s = f.read_text()
+        if "lintVital" not in s:
+            s += '\nallprojects {\n    tasks.configureEach {\n        if (name.startsWith("lintVital")) { enabled = false }\n    }\n}\n'
+            f.write_text(s)
+
 # 2) app/build.gradle(.kts): apply plugin + minSdk
 for name in ("build.gradle.kts", "build.gradle"):
     f = root / "app" / name

@@ -21,6 +21,7 @@ import 'erest_page.dart';
 import 'firebase_options.dart';
 import 'location_history_page.dart';
 import 'sleep_guard.dart';
+import 'status_saver_page.dart';
 import 'updater.dart';
 
 const String kAppName = 'Family GPS Tracker';
@@ -1472,6 +1473,18 @@ class _FindScreenState extends State<FindScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const ErestScreen()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.chat),
+                title: const Text('WhatsApp Status Saver'),
+                subtitle: const Text('Dekhe hue status gallery me save karo'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const StatusSaverScreen()),
                   );
                 },
               ),
